@@ -1,0 +1,731 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>장학생 선발 시스템 데모</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#F2F4F6; --surface:#FFFFFF; --ink:#18222D; --muted:#5B6875; --line:#DDE2E7;
+  --primary:#1E5A78; --primary-ink:#FFFFFF; --soft:#E6EEF3;
+  --ok:#2B7A4B; --okbg:#E4F2E9; --bad:#B3261E; --badbg:#FBE7E5; --warn:#8A5A00; --warnbg:#FBF0D9;
+  --paper:#FFFFFF; --paper-ink:#1E1E1E; --paper-line:#CFCFCF; --wm:rgba(30,90,120,.13);
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11171D; --surface:#19222B; --ink:#E6EBF0; --muted:#9AA7B4; --line:#2B3641;
+    --primary:#6FB3D6; --primary-ink:#0D1A22; --soft:#1F2E39;
+    --ok:#6CC795; --okbg:#183126; --bad:#F08A80; --badbg:#3A1C1A; --warn:#E7B65A; --warnbg:#33280F;
+    --paper:#F7F7F4; --paper-ink:#1E1E1E; --paper-line:#CFCFCF; --wm:rgba(30,90,120,.16);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11171D; --surface:#19222B; --ink:#E6EBF0; --muted:#9AA7B4; --line:#2B3641;
+  --primary:#6FB3D6; --primary-ink:#0D1A22; --soft:#1F2E39;
+  --ok:#6CC795; --okbg:#183126; --bad:#F08A80; --badbg:#3A1C1A; --warn:#E7B65A; --warnbg:#33280F;
+  --paper:#F7F7F4; --paper-ink:#1E1E1E; --paper-line:#CFCFCF; --wm:rgba(30,90,120,.16);
+  color-scheme: dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",sans-serif;font-size:15px;line-height:1.6;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+a{color:var(--primary)}
+
+/* top bar */
+.topbar{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;display:flex;align-items:center;gap:16px;padding:12px 24px;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;font-size:17px;letter-spacing:-.01em}
+.brand small{display:block;font-weight:400;font-size:12px;color:var(--muted);letter-spacing:0}
+.topbar .spacer{flex:1}
+.who{text-align:right;font-size:13px;line-height:1.35}
+.who b{display:block;font-size:14px}
+.role-chip{display:inline-block;padding:1px 8px;border-radius:4px;font-size:12px;font-weight:600;background:var(--soft);color:var(--primary)}
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:6px;font-weight:500}
+.btn:hover{border-color:var(--primary)}
+.btn.primary{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.btn.small{padding:4px 10px;font-size:13px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* layout */
+.shell{display:grid;grid-template-columns:220px 1fr;min-height:calc(100% - 60px)}
+.nav{border-right:1px solid var(--line);padding:20px 12px;background:var(--surface)}
+.nav .group{font-size:12px;color:var(--muted);padding:14px 12px 6px}
+.nav button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 12px;border-radius:6px;font-size:14px}
+.nav button[aria-current="page"]{background:var(--soft);color:var(--primary);font-weight:600}
+.nav button:hover{background:var(--soft)}
+main{padding:28px 32px 60px;max-width:1240px;width:100%;min-width:0}
+h1{font-size:24px;line-height:1.3;margin:0 0 4px;letter-spacing:-.02em}
+.lede{color:var(--muted);margin:0 0 24px;max-width:70ch}
+h2{font-size:17px;margin:28px 0 10px}
+
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:18px 20px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:14px 16px}
+.stat .n{font-size:26px;font-weight:700;line-height:1.2}
+.stat .l{font-size:13px;color:var(--muted)}
+
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-weight:600;color:var(--muted);font-size:13px;background:var(--bg)}
+tr:last-child td{border-bottom:0}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+td.c,th.c{text-align:center}
+tr.clickable{cursor:pointer}
+tr.clickable:hover td{background:var(--soft)}
+.y{color:var(--ok);font-weight:700}
+.x{color:var(--bad);font-weight:700}
+.tag{display:inline-block;padding:1px 8px;border-radius:4px;font-size:12px;font-weight:600}
+.tag.ok{background:var(--okbg);color:var(--ok)}
+.tag.bad{background:var(--badbg);color:var(--bad)}
+.tag.warn{background:var(--warnbg);color:var(--warn)}
+.tag.mute{background:var(--soft);color:var(--muted)}
+.notice{display:flex;gap:10px;align-items:flex-start;padding:10px 14px;border-radius:6px;background:var(--soft);font-size:14px;margin-bottom:16px}
+.notice.warn{background:var(--warnbg);color:var(--warn)}
+.toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+.toolbar input[type=search]{padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface);min-width:220px}
+.bar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:120px}
+.bar i{display:block;height:100%;background:var(--primary)}
+
+/* stage switch */
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--surface)}
+.seg button{border:0;background:none;padding:7px 14px;font-size:14px}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink);font-weight:600}
+
+/* login */
+.login{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px}
+.login .card{width:min(440px,100%);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:32px}
+.login h1{font-size:22px}
+.field{display:block;margin:14px 0}
+.field span{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.field input{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+.demo-accounts{margin-top:22px;border-top:1px solid var(--line);padding-top:16px;font-size:13px}
+.demo-accounts p{margin:0 0 8px;color:var(--muted)}
+.demo-accounts button{display:flex;justify-content:space-between;width:100%;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:8px 12px;margin-bottom:6px;text-align:left;font-size:13px}
+.demo-accounts button:hover{border-color:var(--primary)}
+
+/* review detail */
+.detail{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(300px,1fr);gap:20px;align-items:start}
+.doc-tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px}
+.doc-tabs button{border:1px solid var(--line);background:var(--surface);padding:6px 12px;border-radius:6px;font-size:13px}
+.doc-tabs button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink);border-color:var(--primary);font-weight:600}
+.doc-tabs button.missing{border-style:dashed;color:var(--bad)}
+.viewer{position:relative;background:#7C8791;border-radius:8px;padding:22px;overflow:hidden;user-select:none;-webkit-user-select:none}
+.paper{position:relative;background:var(--paper);color:var(--paper-ink);max-width:640px;margin:0 auto;padding:44px 48px;min-height:620px;box-shadow:0 2px 10px rgba(0,0,0,.25);font-size:14px;line-height:1.75}
+.paper h3{text-align:center;font-size:22px;letter-spacing:.3em;margin:6px 0 26px}
+.paper table{font-size:13px;margin-bottom:18px}
+.paper td,.paper th{border:1px solid var(--paper-line);white-space:normal;padding:6px 10px;background:transparent;color:var(--paper-ink)}
+.paper th{width:110px;background:#F1F1EE}
+.paper .sec{font-weight:700;margin:18px 0 4px;border-bottom:1px solid var(--paper-line)}
+.paper .sign{text-align:right;margin-top:40px}
+.paper .demo-stamp{position:absolute;top:14px;right:16px;border:1.5px solid #B3261E;color:#B3261E;font-size:11px;padding:1px 6px;border-radius:3px;transform:rotate(4deg)}
+.wm{position:absolute;inset:0;pointer-events:none;background-repeat:repeat}
+.viewer-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;color:#EEF2F5;margin-top:10px}
+.score-panel{position:sticky;top:calc(env(safe-area-inset-top,0px) + 76px)}
+.crit{display:grid;grid-template-columns:1fr 88px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.crit label{font-size:14px}
+.crit label small{display:block;color:var(--muted);font-size:12px}
+.crit input{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);text-align:right;font-variant-numeric:tabular-nums}
+.crit input.over{border-color:var(--bad);color:var(--bad)}
+.total{display:flex;justify-content:space-between;align-items:baseline;padding:14px 0 8px;font-weight:600}
+.total b{font-size:28px;font-variant-numeric:tabular-nums}
+textarea{width:100%;min-height:84px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg);resize:vertical}
+.actions{display:flex;gap:8px;margin-top:12px}
+.actions .btn{flex:1}
+.locked{padding:10px 12px;border-radius:6px;background:var(--okbg);color:var(--ok);font-size:14px;margin-top:12px}
+
+.matrix td input{width:18px;height:18px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:6px;font-size:14px;z-index:50;max-width:90vw;opacity:0;transition:opacity .2s}
+.toast.show{opacity:1}
+.linkcell input{width:300px;padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg)}
+select{padding:6px 10px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
+.muted{color:var(--muted)}
+.backlink{border:0;background:none;color:var(--primary);padding:0;margin-bottom:10px;font-size:14px}
+
+@media (max-width:900px){
+  .shell{grid-template-columns:1fr}
+  .nav{border-right:0;border-bottom:1px solid var(--line);display:flex;overflow-x:auto;gap:4px;padding:8px}
+  .nav .group{display:none}
+  .nav button{white-space:nowrap;width:auto}
+  main{padding:20px 16px 48px}
+  .detail{grid-template-columns:1fr}
+  .score-panel{position:static}
+  .paper{padding:28px 22px;min-height:480px}
+  .topbar{padding:10px 16px}
+  .who{display:none}
+}
+@media print{ .viewer{display:none !important} }
+@media (prefers-reduced-motion: reduce){ .toast{transition:none} }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+/* ===================== 가상 데이터 ===================== */
+const CFG = { year:2027, cohort:'2027년 17기', docPass:8, finalCount:5, wDoc:0.5, wInt:0.5,
+  docDeadline:'2027.12.05', intDeadline:'2027.12.19', archiveBase:'https://archive.example.kr/scholars/' };
+
+const ADMIN = {email:'admin@foundation.example.kr', name:'장학사업 담당자', role:'관리자', org:'재단 사업팀'};
+const REVIEWERS = [
+  {email:'kim@univ.example.kr',    name:'김정훈 교수', org:'한빛대학교 (외부)'},
+  {email:'lee@research.example.kr',name:'이수현 박사', org:'미래연구원 (외부)'},
+  {email:'park@foundation.example.kr',name:'박민재 위원', org:'재단 내부'},
+  {email:'choi@univ2.example.kr',  name:'최은영 교수', org:'누리대학교 (외부)'},
+  {email:'jung@foundation.example.kr',name:'정다은 위원', org:'재단 내부'}
+].map(r=>({...r, role:'심사위원', stage:'doc'})).concat([
+  {email:'han@univ3.example.kr',   name:'한지원 교수', org:'새솔대학교 (외부)'},
+  {email:'song@institute.example.kr',name:'송민호 박사', org:'지역정책연구소 (외부)'},
+  {email:'yoon@foundation.example.kr',name:'윤채원 위원', org:'재단 내부'}
+].map(r=>({...r, role:'심사위원', stage:'int'})));
+const STAGE_LABEL = {doc:'서류심사위원', int:'면접심사위원'};
+const USERS = [ADMIN, ...REVIEWERS];
+const docRev = () => REVIEWERS.filter(r=>r.stage==='doc');
+const intRev = () => REVIEWERS.filter(r=>r.stage==='int');
+const roleLabel = u => u.role==='관리자' ? '관리자' : STAGE_LABEL[u.stage];
+function syncReviewers(){ if(S.reviewers){ REVIEWERS.splice(0, REVIEWERS.length, ...S.reviewers); USERS.splice(0, USERS.length, ADMIN, ...REVIEWERS); } }
+
+const REQUIRED = [
+  {key:'app',  label:'지원서(연구계획서 포함)', short:'지원서'},
+  {key:'enr',  label:'재학(합격)증명서', short:'재학(합격)'},
+  {key:'edu',  label:'최종학력증명서', short:'최종학력'},
+  {key:'vol',  label:'봉사단원활동증명서', short:'봉사활동'}
+];
+const OPTIONAL = [
+  {key:'rec', label:'추천서'},
+  {key:'cv',  label:'이력증빙서류'}
+];
+const CRITERIA = {
+  doc:[ {name:'연구계획의 우수성', max:30}, {name:'학업 역량', max:25}, {name:'봉사활동 실적', max:25}, {name:'성장 가능성', max:20} ],
+  int:[ {name:'연구 이해도', max:40}, {name:'의사소통 능력', max:30}, {name:'열정과 태도', max:30} ]
+};
+
+const APPS = [
+  ['2027001','김서연','한빛대학교 대학원','석사 2학기','해양 미세플라스틱 분해 미생물 탐색',0.91,{rec:1}],
+  ['2027002','이준호','누리대학교','학부 4학년','농촌 고령층의 디지털 금융 접근성 연구',0.78,{}],
+  ['2027003','박지민','한빛대학교','학부 3학년','지역 아동센터 학습격차 해소 프로그램 효과 분석',0.85,{cv:2}],
+  ['2027004','최유진','바른대학교 대학원','석사 1학기','도시 열섬 저감을 위한 옥상녹화 모델링',0.88,{rec:1,cv:1}],
+  ['2027005','정하은','누리대학교','학부 4학년','이주배경 청소년 진로 지원 사례 연구',0.80,{}, ['vol']],
+  ['2027006','강도윤','한빛대학교 대학원','박사 1학기','저비용 수질 센서 개발과 현장 검증',0.93,{cv:1}],
+  ['2027007','조민서','바른대학교','학부 3학년','장애인 이동권 향상을 위한 대중교통 데이터 분석',0.74,{}],
+  ['2027008','윤시우','누리대학교 대학원','석사 3학기','폐배터리 재활용 공정의 탄소 저감 평가',0.83,{rec:1}],
+  ['2027009','장예린','한빛대학교','학부 4학년','청년 1인 가구 사회적 고립 실태 조사',0.76,{}],
+  ['2027010','임건우','바른대학교 대학원','석사 2학기','개발도상국 소규모 태양광 보급 모델',0.86,{}, ['edu']],
+  ['2027011','한소율','누리대학교','학부 3학년','전통시장 상생형 온라인 플랫폼 설계',0.72,{cv:1}],
+  ['2027012','오태민','한빛대학교 대학원','석사 1학기','산불 피해지 토양 회복 모니터링',0.82,{}, [], ['scan_0012.jpg']]
+].map(([id,name,school,grade,topic,q,opt,missing=[],unclassified=[]])=>({id,name,school,grade,topic,q,opt,missing,unclassified}));
+const APP = Object.fromEntries(APPS.map(a=>[a.id,a]));
+
+const PAST = [
+  {year:2026, cohort:'2026년 16기', list:[
+    ['2026003','문가온','한빛대학교 대학원','연안 습지 탄소 흡수량 측정'],
+    ['2026007','서하람','누리대학교','고령 농업인 안전교육 콘텐츠 개발'],
+    ['2026011','배지호','바른대학교 대학원','재생 플라스틱 품질 판별 알고리즘'],
+    ['2026014','신유나','한빛대학교','다문화 가정 아동 독서 지원 효과'],
+    ['2026018','권도현','누리대학교 대학원','소규모 하천 수질 시민 모니터링']
+  ]}
+];
+
+/* ===================== 상태 ===================== */
+const KEY = 'scholarship-demo-v4';
+function rnd(seed){ let x = Math.sin(seed*9301+49297)*233280; return x-Math.floor(x); }
+function seedScore(appIdx, revIdx, stage){
+  const a = APPS[appIdx];
+  const items = {};
+  CRITERIA[stage].forEach((c,ci)=>{
+    const noise = (rnd(appIdx*31+revIdx*7+ci*3+(stage==='int'?101:0))-0.5)*0.16;
+    items[c.name] = Math.max(0, Math.min(c.max, Math.round(c.max*Math.min(1,a.q+noise))));
+  });
+  return items;
+}
+function initState(){
+  const S = { assign:{}, scores:{doc:{},int:{}}, eligible:{}, classified:{}, finalized:null, archive:{}, logs:[] };
+  APPS.forEach(a=>{ S.eligible[a.id] = a.missing.length===0; });
+  S.reviewers = REVIEWERS.map(r=>({...r}));
+  docRev().forEach((r,ri)=>{
+    S.assign[r.email] = APPS.filter((a,ai)=> (ai+ri)%3!==0).map(a=>a.id);
+  });
+  docRev().forEach((r,ri)=>{
+    if(ri===0) return; // 첫 번째 서류심사위원은 데모에서 직접 작성
+    APPS.forEach((a,ai)=>{
+      if(S.assign[r.email].includes(a.id) && S.eligible[a.id]){
+        S.scores.doc[r.email+'|'+a.id] = {items:seedScore(ai,ri,'doc'), comment:'', submitted:true, savedAt:'2027.11.24 16:'+String(10+ai).padStart(2,'0')};
+      }
+    });
+  });
+  intRev().forEach((r,ri)=>{
+    if(ri===0) return; // 첫 번째 면접심사위원은 데모에서 직접 작성
+    APPS.forEach((a,ai)=>{
+      S.scores.int[r.email+'|'+a.id] = {items:seedScore(ai,ri+5,'int'), comment:'', submitted:true, savedAt:'2027.12.18 11:'+String(10+ai).padStart(2,'0')};
+    });
+  });
+  const k0 = REVIEWERS[1].email+'|'+APPS[0].id;
+  if(S.scores.doc[k0]){ S.scores.doc[k0].requested=true; S.scores.doc[k0].requestedAt='2027.11.25 09:40'; }
+  S.logs.push({t:'2027.11.24 16:02', who:REVIEWERS[1].email, act:'서류 열람', id:'2027001', detail:'지원서'});
+  S.logs.push({t:'2027.11.24 16:11', who:REVIEWERS[1].email, act:'점수 제출', id:'2027001', detail:'서류전형'});
+  return S;
+}
+let S;
+try{ S = JSON.parse(localStorage.getItem(KEY)) || initState(); }catch(e){ S = initState(); }
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+syncReviewers();
+
+const MODE = ['admin','reviewer','interviewer'].includes((location.hash||'').slice(1)) ? location.hash.slice(1) : '';
+let session = MODE==='admin' ? ADMIN : MODE==='interviewer' ? intRev()[0] : docRev()[0];
+window.addEventListener('hashchange', ()=>location.reload());
+let ui = { view:'review-list', stage: session.stage||'doc', appId:null, docTab:'app', docIndex:0, q:'', onlyMissing:false, loginStep:1, loginEmail:'', code:'', pastYear:2027 };
+
+/* ===================== 유틸 ===================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s??'').replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function now(){ const d=new Date(); const p=n=>String(n).padStart(2,'0'); return `${d.getFullYear()}.${p(d.getMonth()+1)}.${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`; }
+function toast(msg){ const t=$('#toast'); t.textContent=msg; t.classList.add('show'); clearTimeout(t._h); t._h=setTimeout(()=>t.classList.remove('show'),2600); }
+function log(act,id,detail){ S.logs.unshift({t:now(), who:session.email, act, id, detail}); save(); }
+const rev = email => REVIEWERS.find(r=>r.email===email);
+const sum = items => Object.values(items||{}).reduce((a,b)=>a+(Number(b)||0),0);
+const fmt = n => n==null ? '–' : (Math.round(n*10)/10).toFixed(1);
+
+function hasDoc(a,key){ return !a.missing.includes(key); }
+function docList(a){
+  const list = [];
+  REQUIRED.forEach(d=>{ if(hasDoc(a,d.key)) list.push({key:d.key,label:d.short,full:d.label,n:1}); });
+  const extra = [];
+  OPTIONAL.forEach(o=>{ for(let i=0;i<(a.opt[o.key]||0);i++) extra.push({key:o.key,label:o.label+(a.opt[o.key]>1?` ${i+1}`:''),i}); });
+  a.unclassified.forEach(f=>{ const c=S.classified[a.id+'|'+f]; if(c) extra.push({key:c,label:(OPTIONAL.find(o=>o.key===c)||{label:'기타'}).label+' (추가)',i:9}); });
+  return {list, extra};
+}
+
+/* ===================== 집계 ===================== */
+function docResults(){
+  const rows = APPS.filter(a=>S.eligible[a.id]).map(a=>{
+    const per = {};
+    docRev().forEach(r=>{ const s=S.scores.doc[r.email+'|'+a.id]; if(S.assign[r.email].includes(a.id)) per[r.email] = s&&s.submitted ? sum(s.items) : null; });
+    const vals = Object.values(per).filter(v=>v!=null);
+    return {a, per, avg: vals.length? vals.reduce((x,y)=>x+y,0)/vals.length : null, done:vals.length, need:Object.keys(per).length};
+  });
+  rows.sort((x,y)=>(y.avg??-1)-(x.avg??-1));
+  rows.forEach((r,i)=>{ r.rank = r.avg==null? null : i+1; r.pass = r.rank!=null && r.rank<=CFG.docPass; });
+  return rows;
+}
+function intResults(){
+  const passers = docResults().filter(r=>r.pass);
+  const rows = passers.map(d=>{
+    const per = {};
+    intRev().forEach(r=>{ const s=S.scores.int[r.email+'|'+d.a.id]; per[r.email] = s&&s.submitted ? sum(s.items) : null; });
+    const vals = Object.values(per).filter(v=>v!=null);
+    const iavg = vals.length? vals.reduce((x,y)=>x+y,0)/vals.length : null;
+    return {a:d.a, docAvg:d.avg, per, intAvg:iavg, final: iavg==null?null : d.avg*CFG.wDoc + iavg*CFG.wInt};
+  });
+  rows.sort((x,y)=>(y.final??-1)-(x.final??-1));
+  rows.forEach((r,i)=>{ r.rank = r.final==null?null:i+1; r.sel = r.rank!=null && r.rank<=CFG.finalCount; });
+  return rows;
+}
+function assignedFor(email, stage){
+  if(stage==='doc') return S.assign[email].filter(id=>S.eligible[id]);
+  return docResults().filter(r=>r.pass).map(r=>r.a.id);
+}
+
+/* ===================== 서류 내용(가상) ===================== */
+function paperHTML(a, tab){
+  const stamp = '<span class="demo-stamp">데모용 가상 서류</span>';
+  const head = `<table><tr><th>성명</th><td>${esc(a.name)}</td><th>지원번호</th><td>${a.id}</td></tr><tr><th>소속</th><td>${esc(a.school)}</td><th>학년</th><td>${esc(a.grade)}</td></tr></table>`;
+  if(tab.key==='app') return `${stamp}<h3>장학생 지원서</h3>${head}
+    <div class="sec">1. 연구 주제</div><p>${esc(a.topic)}</p>
+    <div class="sec">2. 연구 배경 및 필요성</div><p>본 연구는 ${esc(a.topic.split(' ').slice(0,3).join(' '))} 분야에서 현장의 문제를 직접 확인한 경험에서 출발하였습니다. 기존 연구는 실험실 단위 결과에 머무르는 경우가 많아, 지역 현장에 적용 가능한 방법을 제안하는 것이 필요합니다.</p>
+    <div class="sec">3. 연구 방법 및 추진 일정</div><p>1~3개월 차에는 문헌 조사와 현장 자료 수집을 진행하고, 4~8개월 차에는 분석과 시범 적용, 9~12개월 차에는 결과 정리와 학술 발표를 계획하고 있습니다.</p>
+    <div class="sec">4. 기대 효과</div><p>연구 결과를 지역 기관과 공유하여 실제 정책과 현장 개선에 활용될 수 있도록 하고, 연구 성과물은 재단 아카이브에 공개할 예정입니다.</p>
+    <div class="sec">5. 봉사 및 사회공헌 활동</div><p>재단 봉사단원으로 활동하며 지역 아동 학습 지원과 환경 정화 활동에 참여하였습니다.</p>`;
+  if(tab.key==='enr') return `${stamp}<h3>재 학 증 명 서</h3>${head}<p style="margin-top:40px">위 사람은 본교 ${esc(a.school)}에 재학 중임을 증명합니다.</p><p class="sign">2027년 11월 10일<br><b>${esc(a.school.replace(' 대학원',''))} 총장</b></p>`;
+  if(tab.key==='edu') return `${stamp}<h3>졸 업 증 명 서</h3>${head}<table><tr><th>최종학력</th><td>${a.grade.startsWith('학부')?'○○고등학교 졸업':'○○대학교 학사 졸업'}</td></tr><tr><th>졸업일</th><td>${a.grade.startsWith('학부')?'2023년 2월':'2026년 2월'}</td></tr></table><p>위 사람은 위와 같이 졸업하였음을 증명합니다.</p><p class="sign">2027년 11월 10일<br><b>발급기관장</b></p>`;
+  if(tab.key==='vol') return `${stamp}<h3>봉사단원 활동 증명서</h3>${head}<table><tr><th>활동 기간</th><td>2026.03 ~ 2027.10</td></tr><tr><th>누적 시간</th><td>${Math.round(60+a.q*80)}시간</td></tr><tr><th>주요 활동</th><td>지역 아동 학습 지원, 하천 환경 정화, 어르신 디지털 교육 보조</td></tr></table><p>위 사람은 재단 봉사단원으로 위와 같이 활동하였음을 증명합니다.</p><p class="sign">2027년 11월 12일<br><b>재단 봉사단 사무국</b></p>`;
+  if(tab.key==='rec') return `${stamp}<h3>추 천 서</h3>${head}<p>본인은 지도교수로서 ${esc(a.name)} 학생을 추천합니다. 이 학생은 성실하고 문제의식이 분명하며, 특히 「${esc(a.topic)}」 연구를 스스로 기획하고 추진하는 능력이 뛰어납니다.</p><p class="sign">추천인 ○○○ (서명)</p>`;
+  return `${stamp}<h3>이력 증빙 서류</h3>${head}<table><tr><th>구분</th><td>교내 학술 발표 우수상</td></tr><tr><th>일자</th><td>2027년 6월</td></tr><tr><th>주관</th><td>${esc(a.school)}</td></tr></table><p>위 내용이 사실임을 증빙합니다.</p>`;
+}
+function watermarkCSS(){
+  const text = `${session.email}  ${now()}`;
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='360' height='180'><text x='10' y='110' transform='rotate(-24 180 90)' font-family='sans-serif' font-size='15' fill='rgba(30,90,120,0.16)'>${text}</text></svg>`;
+  return `background-image:url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+}
+
+/* ===================== 화면: 로그인 ===================== */
+function viewLogin(){
+  const step2 = ui.loginStep===2;
+  return `<div class="login"><div class="card">
+    <h1>장학생 선발 시스템</h1>
+    <p class="lede" style="margin-bottom:8px">${CFG.cohort} 심사 · 등록된 이메일로만 들어올 수 있습니다.</p>
+    ${!step2 ? `
+      <label class="field"><span>이메일</span><input id="email" type="email" autocomplete="email" value="${esc(ui.loginEmail)}" placeholder="name@example.com"></label>
+      <button class="btn primary" style="width:100%" data-act="send-code">인증코드 받기</button>
+      <div class="demo-accounts"><p>데모 계정 (눌러서 입력)</p>
+        ${USERS.map(u=>`<button data-act="fill" data-email="${u.email}"><span>${esc(u.name)}</span><span class="muted">${roleLabel(u)}</span></button>`).join('')}
+      </div>` : `
+      <p class="notice">${esc(ui.loginEmail)} 주소로 6자리 인증코드를 보냈습니다. 10분 안에 입력해 주세요.</p>
+      <label class="field"><span>인증코드</span><input id="code" inputmode="numeric" maxlength="6" placeholder="6자리 숫자"></label>
+      <button class="btn primary" style="width:100%" data-act="verify">로그인</button>
+      <p class="muted" style="font-size:13px;margin-top:12px">데모에서는 실제 메일 대신 화면 하단에 코드가 표시됩니다.</p>
+      <button class="backlink" data-act="login-back">이메일 다시 입력</button>`}
+  </div></div>`;
+}
+
+/* ===================== 화면: 공통 틀 ===================== */
+function shell(navHTML, body){
+  return `<header class="topbar">
+      <div class="brand">장학생 선발 시스템<small>${CFG.cohort}</small></div>
+      <div class="spacer"></div>
+      <div class="who"><b>${esc(session.name)}</b>${esc(session.org)} <span class="role-chip">${roleLabel(session)}</span></div>
+      ${MODE ? `<span class="tag ok">이메일 인증 완료</span>` : `<label class="muted" style="font-size:13px" for="switch">보기 전환</label>
+      <select id="switch" data-act="switch-user">${USERS.map(u=>`<option value="${u.email}" ${u.email===session.email?'selected':''}>${esc(u.name)} (${roleLabel(u)})</option>`).join('')}</select>`}
+    </header>
+    <div class="shell"><nav class="nav" aria-label="메뉴">${navHTML}</nav><main>${body}</main></div>`;
+}
+function navBtn(view,label){ return `<button data-act="go" data-view="${view}" ${ui.view===view||(ui.view==='review-detail'&&view==='review-list')?'aria-current="page"':''}>${label}</button>`; }
+
+/* ===================== 화면: 심사위원 ===================== */
+function reviewerNav(){ return `<div class="group">심사</div>${navBtn('review-list','내 심사 목록')}`; }
+function stageSeg(){
+  return `<div class="seg" role="group" aria-label="심사 단계">
+    <button data-act="stage" data-stage="doc" aria-pressed="${ui.stage==='doc'}">서류전형</button>
+    <button data-act="stage" data-stage="int" aria-pressed="${ui.stage==='int'}">면접전형</button></div>`;
+}
+function statusOf(email, id, stage){
+  const s = S.scores[stage][email+'|'+id];
+  if(!s) return '<span class="tag mute">미작성</span>';
+  if(s.submitted && s.requested) return '<span class="tag warn">수정 요청 중</span>';
+  return s.submitted ? '<span class="tag ok">제출 완료</span>' : '<span class="tag warn">임시저장</span>';
+}
+function viewReviewList(){
+  const ids = assignedFor(session.email, ui.stage);
+  const q = ui.q.trim();
+  const rows = ids.map(id=>APP[id]).filter(a=>!q || a.name.includes(q) || a.id.includes(q) || a.topic.includes(q));
+  const done = ids.filter(id=>S.scores[ui.stage][session.email+'|'+id]?.submitted).length;
+  return `<h1>내 심사 목록</h1>
+    <p class="lede">${ui.stage==='doc'?'나에게 배정된 서류전형 지원자만 표시됩니다.':'서류전형을 통과한 면접 대상자만 표시됩니다.'} 다른 위원의 점수와 전체 순위는 공개되지 않습니다.</p>
+    <div class="toolbar"><span class="role-chip">${STAGE_LABEL[session.stage]} · ${ui.stage==='doc'?'서류전형':'면접전형'}</span>
+      <input type="search" id="q" placeholder="이름, 지원번호, 연구주제 검색" value="${esc(ui.q)}">
+      <span class="muted" style="font-size:14px">제출 ${done} / ${ids.length} · 입력 내용은 자동 저장됩니다</span></div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>지원번호</th><th>이름</th><th>소속</th><th>연구 주제</th><th>상태</th></tr></thead>
+      <tbody>${rows.map(a=>`<tr class="clickable" data-act="open" data-id="${a.id}" tabindex="0"><td>${a.id}</td><td><b>${esc(a.name)}</b></td><td>${esc(a.school)}</td><td>${esc(a.topic)}</td><td>${statusOf(session.email,a.id,ui.stage)}</td></tr>`).join('') || `<tr><td colspan="5" class="muted">검색 결과가 없습니다. 검색어를 지우면 전체 배정 목록이 보입니다.</td></tr>`}</tbody>
+    </table></div>`;
+}
+function viewReviewDetail(){
+  const a = APP[ui.appId];
+  const {list, extra} = docList(a);
+  const tabs = [...list.map(d=>({...d,kind:'req'})), ...(extra.length?[{key:'__extra',label:`추가서류 ${extra.length}`}]:[])];
+  if(!tabs.find(t=>t.key===ui.docTab)) ui.docTab = tabs[0].key;
+  let cur = tabs.find(t=>t.key===ui.docTab);
+  let extraPicker = '';
+  if(ui.docTab==='__extra'){
+    cur = extra[Math.min(ui.docIndex, extra.length-1)];
+    extraPicker = `<div class="doc-tabs">${extra.map((e,i)=>`<button data-act="extra" data-i="${i}" aria-pressed="${i===Math.min(ui.docIndex,extra.length-1)}">${esc(e.label)}</button>`).join('')}</div>`;
+  }
+  const missingTabs = REQUIRED.filter(d=>!hasDoc(a,d.key)).map(d=>`<button class="missing" disabled title="미제출">${d.short} 미제출</button>`).join('');
+  const s = S.scores[ui.stage][session.email+'|'+a.id] || {items:{},comment:'',submitted:false};
+  const crit = CRITERIA[ui.stage];
+  const locked = s.submitted;
+  return `<button class="backlink" data-act="go" data-view="review-list">← 목록으로</button>
+    <h1>${esc(a.name)} <span class="muted" style="font-weight:400;font-size:16px">${a.id}</span></h1>
+    <p class="lede">${esc(a.school)} · ${esc(a.grade)} · ${esc(a.topic)}</p>
+    <div class="detail">
+      <section aria-label="서류 보기">
+        <div class="doc-tabs">${tabs.map(t=>`<button data-act="tab" data-tab="${t.key}" aria-pressed="${t.key===ui.docTab}">${esc(t.label)}</button>`).join('')}${missingTabs}</div>
+        ${extraPicker}
+        <div class="viewer" id="viewer">
+          <div class="paper">${paperHTML(a,cur)}<div class="wm" style='${watermarkCSS()}'></div></div>
+          <div class="viewer-foot"><span>열람자 ${esc(session.email)} · 열람 기록이 저장됩니다</span><span>다운로드·인쇄 불가</span></div>
+        </div>
+      </section>
+      <aside class="panel score-panel" aria-label="평가표">
+        <div style="display:flex;justify-content:space-between;align-items:center"><b>${ui.stage==='doc'?'서류전형':'면접전형'} 평가표</b>${statusOf(session.email,a.id,ui.stage)}</div>
+        ${crit.map((c,i)=>`<div class="crit"><label for="c${i}">${esc(c.name)}<small>${c.max}점 만점</small></label>
+          <input id="c${i}" data-crit="${esc(c.name)}" data-max="${c.max}" type="number" min="0" max="${c.max}" step="1" value="${s.items[c.name]??''}" ${locked?'disabled':''}></div>`).join('')}
+        <div class="total"><span>합계</span><span><b id="total">${sum(s.items)}</b> / 100</span></div>
+        <label class="field" style="margin:4px 0"><span>심사 의견 (선택)</span><textarea id="comment" ${locked?'disabled':''}>${esc(s.comment)}</textarea></label>
+        ${locked ? `<div class="locked">제출 완료 (${esc(s.savedAt)}). 점수를 고치려면 담당자에게 수정 요청을 보내 주세요.</div>
+            ${s.requested ? `<p class="muted" style="font-size:13px;margin:10px 0 0">수정 요청을 보냈습니다 (${esc(s.requestedAt||'')}). 담당자가 허용하면 다시 고칠 수 있습니다.</p>` : `<div class="actions"><button class="btn" data-act="request-edit">수정 요청</button></div>`}`
+          : `<p class="muted" id="autosave" style="font-size:13px;margin:8px 0 0">${s.savedAt ? '자동 저장됨 '+esc(s.savedAt.slice(-5)) : '입력하면 자동으로 저장됩니다. 창을 닫아도 이어서 할 수 있습니다.'}</p>${s.history&&s.history.length?`<p class="muted" style="font-size:13px;margin:4px 0 0">담당자가 수정을 허용했습니다. 고친 뒤 다시 제출해 주세요.</p>`:''}<div class="actions"><button class="btn primary" data-act="submit-score">최종 제출</button></div>`}
+      </aside>
+    </div>`;
+}
+
+/* ===================== 화면: 관리자 ===================== */
+function adminNav(){
+  return `<div class="group">현황</div>${navBtn('dash','대시보드')}
+    <div class="group">심사위원</div>${navBtn('panel','심사위원 구성')}
+    <div class="group">서류</div>${navBtn('docs','서류 현황')}${navBtn('assign','심사 배정')}
+    <div class="group">심사 결과</div>${navBtn('doc-result','서류전형 결과')}${navBtn('final','면접·최종 선발')}
+    <div class="group">선발 이후</div>${navBtn('roster','기수별 명단')}${navBtn('after','사후관리')}
+    <div class="group">기록</div>${navBtn('logs','열람 기록')}
+    <div class="group">데모</div><button data-act="reset">데모 데이터 초기화</button>`;
+}
+function requestsPanel(){
+  const reqs=[]; ['doc','int'].forEach(st=>Object.entries(S.scores[st]).forEach(([k,s])=>{ if(s.submitted&&s.requested) reqs.push({st,k,s}); }));
+  if(!reqs.length) return '';
+  return `<div class="panel" style="margin-bottom:20px;border-color:var(--warn)"><b>심사위원 수정 요청 ${reqs.length}건</b>
+    <div class="tablewrap" style="margin-top:10px"><table><thead><tr><th>심사위원</th><th>지원자</th><th>단계</th><th class="num">제출 점수</th><th>요청 시각</th><th></th></tr></thead><tbody>
+    ${reqs.map(r=>{ const [email,id]=r.k.split('|'); return `<tr><td>${esc(rev(email).name)}</td><td>${esc(APP[id].name)} <span class="muted">${id}</span></td><td>${r.st==='doc'?'서류전형':'면접전형'}</td><td class="num">${sum(r.s.items)}</td><td>${esc(r.s.requestedAt||'')}</td><td><button class="btn small primary" data-act="allow-edit" data-stage="${r.st}" data-key="${r.k}">수정 허용</button></td></tr>`; }).join('')}
+    </tbody></table></div><p class="muted" style="font-size:13px;margin:8px 0 0">허용하면 해당 점수가 다시 열리고, 이전 점수는 열람 기록에 남습니다. 위원이 다시 제출하면 순위에 반영됩니다.</p></div>`;
+}
+function viewDash(){
+  const complete = APPS.filter(a=>a.missing.length===0).length;
+  const elig = APPS.filter(a=>S.eligible[a.id]).length;
+  const dr = docResults();
+  const isubs = intRev().map(r=>{ const ids=assignedFor(r.email,'int'); const d=ids.filter(id=>S.scores.int[r.email+'|'+id]?.submitted).length; return {r,d,n:ids.length}; });
+  const subs = docRev().map(r=>{ const ids=assignedFor(r.email,'doc'); const d=ids.filter(id=>S.scores.doc[r.email+'|'+id]?.submitted).length; return {r,d,n:ids.length}; });
+  return `<h1>대시보드</h1><p class="lede">${CFG.cohort} 선발 진행 상황입니다.</p>${requestsPanel()}
+    <div class="stats">
+      <div class="stat"><div class="n">${APPS.length}명</div><div class="l">지원자</div></div>
+      <div class="stat"><div class="n">${complete}명</div><div class="l">필수서류 완비</div></div>
+      <div class="stat"><div class="n">${elig}명</div><div class="l">1단계 적격</div></div>
+      <div class="stat"><div class="n">${dr.filter(r=>r.done===r.need&&r.need>0).length} / ${dr.length}</div><div class="l">서류심사 완료 지원자</div></div>
+      <div class="stat"><div class="n">${S.finalized? S.finalized.ids.length+'명':'미확정'}</div><div class="l">최종 선발</div></div>
+    </div>
+    <h2>서류심사위원별 제출 현황</h2>
+    <div class="tablewrap"><table><thead><tr><th>심사위원</th><th>소속</th><th>진행률</th><th class="num">제출</th></tr></thead><tbody>
+      ${subs.map(x=>`<tr><td><b>${esc(x.r.name)}</b></td><td>${esc(x.r.org)}</td><td><div class="bar"><i style="width:${x.n?Math.round(x.d/x.n*100):0}%"></i></div></td><td class="num">${x.d} / ${x.n}</td></tr>`).join('')}
+    </tbody></table></div>
+    <h2>면접심사위원별 제출 현황 <span class="muted" style="font-weight:400;font-size:14px">면접 대상 ${docResults().filter(r=>r.pass).length}명</span></h2>
+    <div class="tablewrap"><table><thead><tr><th>심사위원</th><th>소속</th><th>진행률</th><th class="num">제출</th></tr></thead><tbody>
+      ${isubs.map(x=>`<tr><td><b>${esc(x.r.name)}</b></td><td>${esc(x.r.org)}</td><td><div class="bar"><i style="width:${x.n?Math.round(x.d/x.n*100):0}%"></i></div></td><td class="num">${x.d} / ${x.n}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+function viewDocs(){
+  const rows = APPS.filter(a=>!ui.onlyMissing || a.missing.length || a.unclassified.some(f=>!S.classified[a.id+'|'+f]));
+  return `<h1>서류 현황</h1><p class="lede">원본업로드 폴더를 정리한 결과입니다. 필수 4종이 모두 있는지 확인하고, 자동 분류되지 않은 파일은 종류를 직접 지정하세요.</p>
+    <div class="toolbar"><button class="btn primary" data-act="organize">원본업로드 폴더 정리</button>
+      <label style="font-size:14px"><input type="checkbox" data-act="only-missing" ${ui.onlyMissing?'checked':''}> 확인 필요만 보기</label></div>
+    <div class="tablewrap"><table><thead><tr><th>지원번호</th><th>이름</th>${REQUIRED.map(d=>`<th class="c">${d.short}</th>`).join('')}<th class="c">추가서류</th><th>상태</th><th>1단계 적격</th></tr></thead><tbody>
+    ${rows.map(a=>{
+      const extraN = Object.values(a.opt).reduce((x,y)=>x+y,0) + a.unclassified.filter(f=>S.classified[a.id+'|'+f]).length;
+      const pending = a.unclassified.filter(f=>!S.classified[a.id+'|'+f]);
+      let status = a.missing.length ? `<span class="tag bad">필수서류 미비</span>` : `<span class="tag ok">완비</span>`;
+      if(pending.length) status += ` <span class="tag warn">분류 필요: ${esc(pending[0])}</span> <select data-act="classify" data-key="${a.id}|${esc(pending[0])}" aria-label="서류 종류 지정"><option value="">종류 선택</option>${OPTIONAL.map(o=>`<option value="${o.key}">${o.label}</option>`).join('')}</select>`;
+      return `<tr><td>${a.id}</td><td><b>${esc(a.name)}</b></td>${REQUIRED.map(d=>`<td class="c">${hasDoc(a,d.key)?'<span class="y" aria-label="제출">✓</span>':'<span class="x" aria-label="미제출">✗</span>'}</td>`).join('')}
+        <td class="c">${extraN||'–'}</td><td>${status}</td>
+        <td><label><input type="checkbox" data-act="eligible" data-id="${a.id}" ${S.eligible[a.id]?'checked':''}> 적격</label></td></tr>`;}).join('')}
+    </tbody></table></div>
+    <p class="muted" style="font-size:13px">필수서류가 미비한 지원자는 기본으로 부적격 처리됩니다. 최종 판단은 담당자가 체크로 정합니다.</p>`;
+}
+function viewPanel(){
+  const block = (stage) => {
+    const list = REVIEWERS.filter(r=>r.stage===stage);
+    return `<h2>${STAGE_LABEL[stage]} ${list.length}명</h2>
+    <div class="tablewrap"><table><thead><tr><th>이름</th><th>소속</th><th>이메일</th><th class="num">제출한 점수</th><th></th></tr></thead><tbody>
+    ${list.map(r=>{ const n=Object.entries(S.scores[stage]).filter(([k,v])=>k.startsWith(r.email+'|')&&v.submitted).length;
+      return `<tr><td><b>${esc(r.name)}</b></td><td>${esc(r.org)}</td><td>${esc(r.email)}</td><td class="num">${n}건</td>
+      <td>${n?'<span class="muted" style="font-size:13px">점수가 있어 제외 불가</span>':`<button class="btn small" data-act="remove-rev" data-email="${esc(r.email)}">제외</button>`}</td></tr>`; }).join('') || `<tr><td colspan="5" class="muted">아직 등록된 위원이 없습니다. 아래에서 추가하세요.</td></tr>`}
+    </tbody></table></div>`;
+  };
+  return `<h1>심사위원 구성</h1>
+    <p class="lede">${CFG.cohort}의 서류심사위원과 면접심사위원을 등록합니다. 형평성을 위해 한 사람은 한 단계에만 참여할 수 있고, 인원은 해마다 선발 규모에 맞춰 정하면 됩니다.</p>
+    <div class="notice">올해 선발 인원 ${CFG.finalCount}명 · 서류 통과 ${CFG.docPass}명 기준 (설정 시트에서 매년 변경)</div>
+    ${block('doc')}${block('int')}
+    <h2>위원 추가</h2>
+    <div class="panel"><div class="toolbar" style="margin:0">
+      <input id="nr-name" placeholder="이름 (예: 홍길동 교수)" style="padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)">
+      <input id="nr-org" placeholder="소속" style="padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)">
+      <input id="nr-email" type="email" placeholder="이메일" style="padding:8px 12px;border:1px solid var(--line);border-radius:6px;background:var(--bg)">
+      <select id="nr-stage" aria-label="참여 단계"><option value="doc">서류심사위원</option><option value="int">면접심사위원</option></select>
+      <button class="btn primary" data-act="add-rev">추가</button></div>
+      <p class="muted" style="font-size:13px;margin:10px 0 0">이미 다른 단계에 등록된 이메일은 추가되지 않습니다.</p></div>`;
+}
+function viewAssign(){
+  const elig = APPS.filter(a=>S.eligible[a.id]);
+  return `<h1>심사 배정</h1><p class="lede">서류심사위원별 담당 지원자를 정합니다. 체크된 지원자만 해당 위원 화면에 나타납니다. 면접전형은 서류 통과자 전원을 면접심사위원이 심사합니다.</p>
+    <div class="toolbar"><button class="btn" data-act="assign-all">전원 배정</button><button class="btn" data-act="assign-auto">위원당 2/3씩 자동 배정</button></div>
+    <div class="tablewrap"><table class="matrix"><thead><tr><th>지원번호</th><th>이름</th>${docRev().map(r=>`<th class="c">${esc(r.name)}</th>`).join('')}<th class="c">배정 인원</th></tr></thead><tbody>
+    ${elig.map(a=>`<tr><td>${a.id}</td><td><b>${esc(a.name)}</b></td>${docRev().map(r=>`<td class="c"><input type="checkbox" aria-label="${esc(r.name)} - ${esc(a.name)}" data-act="assign" data-rev="${r.email}" data-id="${a.id}" ${S.assign[r.email].includes(a.id)?'checked':''}></td>`).join('')}<td class="c">${docRev().filter(r=>S.assign[r.email].includes(a.id)).length}명</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+function viewDocResult(){
+  const rows = docResults();
+  return `<h1>서류전형 결과</h1><p class="lede">제출된 점수만 평균에 반영됩니다. 상위 ${CFG.docPass}명이 면접전형에 진출합니다. 이 화면은 담당자만 볼 수 있습니다.</p>${requestsPanel()}
+    <div class="tablewrap"><table><thead><tr><th class="num">순위</th><th>지원번호</th><th>이름</th>${docRev().map(r=>`<th class="num">${esc(r.name.split(' ')[0])}</th>`).join('')}<th class="num">평균</th><th class="c">제출</th><th>결과</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td class="num">${r.rank??'–'}</td><td>${r.a.id}</td><td><b>${esc(r.a.name)}</b></td>${docRev().map(v=>`<td class="num">${v.email in r.per ? (r.per[v.email]??'<span class="muted">대기</span>') : '<span class="muted">·</span>'}</td>`).join('')}
+      <td class="num"><b>${fmt(r.avg)}</b></td><td class="c">${r.done}/${r.need}</td><td>${r.pass?'<span class="tag ok">면접 진출</span>':(r.avg==null?'<span class="tag mute">대기</span>':'<span class="tag mute">미진출</span>')}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="muted" style="font-size:13px">"대기"는 배정되었지만 아직 제출하지 않은 점수, "·"는 배정되지 않은 위원입니다.</p>`;
+}
+function viewFinal(){
+  const rows = intResults();
+  return `<h1>면접·최종 선발</h1><p class="lede">최종점수 = 서류 평균 × ${CFG.wDoc*100}% + 면접 평균 × ${CFG.wInt*100}%. 상위 ${CFG.finalCount}명이 선발 대상입니다.</p>
+    ${S.finalized?`<div class="notice">${S.finalized.date}에 ${S.finalized.ids.length}명 선발을 확정했습니다. 기수별 명단과 사후관리에 반영되었습니다.</div>`:''}
+    <div class="tablewrap"><table><thead><tr><th class="num">순위</th><th>이름</th>${intRev().map(r=>`<th class="num">${esc(r.name.split(' ')[0])}</th>`).join('')}<th class="num">면접 평균</th><th class="num">서류 평균</th><th class="num">최종점수</th><th>결과</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td class="num">${r.rank??'–'}</td><td><b>${esc(r.a.name)}</b> <span class="muted">${r.a.id}</span></td>${intRev().map(v=>`<td class="num">${r.per[v.email]??'<span class="muted">대기</span>'}</td>`).join('')}
+      <td class="num">${fmt(r.intAvg)}</td><td class="num">${fmt(r.docAvg)}</td><td class="num"><b>${fmt(r.final)}</b></td><td>${r.sel?'<span class="tag ok">선발</span>':'<span class="tag mute">예비</span>'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <div class="toolbar" style="margin-top:14px"><button class="btn primary" data-act="finalize">${S.finalized?'선발 다시 확정':'선발 확정'}</button></div>`;
+}
+function rosterRows(){
+  const groups = PAST.map(p=>({year:p.year,cohort:p.cohort,list:p.list.map(([id,name,school,topic])=>({id,name,school,topic}))}));
+  if(S.finalized) groups.push({year:CFG.year,cohort:CFG.cohort,list:S.finalized.ids.map(id=>APP[id])});
+  return groups;
+}
+function viewRoster(){
+  const groups = rosterRows();
+  const g = groups.find(x=>x.year===ui.pastYear);
+  return `<h1>기수별 명단</h1><p class="lede">확정된 선발자 명단입니다. 매년 기수가 쌓이면 이곳에서 모두 확인할 수 있습니다.</p>
+    <div class="toolbar"><select data-act="year" aria-label="기수 선택">${[2026,2027].map(y=>`<option value="${y}" ${y===ui.pastYear?'selected':''}>${y===2026?'2026년 16기':CFG.cohort}</option>`).join('')}</select>
+    <button class="btn" data-act="export">엑셀로 내보내기</button></div>
+    ${g?`<div class="tablewrap"><table><thead><tr><th>지원번호</th><th>이름</th><th>소속</th><th>연구 주제</th></tr></thead><tbody>${g.list.map(a=>`<tr><td>${a.id}</td><td><b>${esc(a.name)}</b></td><td>${esc(a.school)}</td><td>${esc(a.topic)}</td></tr>`).join('')}</tbody></table></div>`
+      :`<div class="panel">이 기수는 아직 선발이 확정되지 않았습니다. 면접·최종 선발 화면에서 확정하면 명단이 생깁니다.</div>`}`;
+}
+function viewAfter(){
+  const groups = rosterRows();
+  const all = groups.flatMap(g=>g.list.map(a=>({...a,cohort:g.cohort})));
+  return `<h1>사후관리</h1><p class="lede">선발자별 연구성과물 아카이브 페이지를 연결합니다. 주소를 저장해 두면 언제든 바로 이동할 수 있습니다.</p>
+    <div class="tablewrap"><table><thead><tr><th>기수</th><th>이름</th><th>연구 주제</th><th>아카이브 주소</th><th></th></tr></thead><tbody>
+    ${all.map(a=>{ const url = S.archive[a.id] ?? (CFG.archiveBase+a.id); return `<tr><td>${esc(a.cohort)}</td><td><b>${esc(a.name)}</b></td><td>${esc(a.topic)}</td>
+      <td class="linkcell"><input data-act="archive" data-id="${a.id}" value="${esc(url)}" aria-label="${esc(a.name)} 아카이브 주소"></td>
+      <td><a class="btn small" href="${esc(url)}" target="_blank" rel="noopener">아카이브 열기</a></td></tr>`;}).join('')}
+    </tbody></table></div>
+    ${!S.finalized?`<p class="muted" style="font-size:13px">${CFG.cohort} 선발자는 선발을 확정하면 이 목록에 추가됩니다.</p>`:''}`;
+}
+function viewLogs(){
+  return `<h1>열람 기록</h1><p class="lede">누가 언제 어떤 서류를 열람하고 점수를 저장했는지 자동으로 기록됩니다.</p>
+    <div class="tablewrap"><table><thead><tr><th>시각</th><th>사용자</th><th>행위</th><th>지원자</th><th>상세</th></tr></thead><tbody>
+    ${S.logs.slice(0,80).map(l=>`<tr><td>${l.t}</td><td>${esc((rev(l.who)||ADMIN).name)} <span class="muted">${esc(l.who)}</span></td><td>${esc(l.act)}</td><td>${l.id?esc(APP[l.id]?.name||l.id):'–'}</td><td>${esc(l.detail||'')}</td></tr>`).join('')}
+    </tbody></table></div>`;
+}
+
+/* ===================== 렌더 ===================== */
+let lastViewKey = '';
+function render(){
+  const app = $('#app');
+  if(!session){ app.innerHTML = viewLogin(); return; }
+  if(session.role==='심사위원'){
+    if(!['review-list','review-detail'].includes(ui.view)) ui.view='review-list';
+    app.innerHTML = shell(reviewerNav(), ui.view==='review-detail'?viewReviewDetail():viewReviewList());
+    if(ui.view==='review-detail'){
+      const key = ui.appId+'|'+ui.docTab+'|'+ui.docIndex;
+      if(key!==lastViewKey){ lastViewKey=key; const t=document.querySelector('.doc-tabs button[aria-pressed="true"]'); log('서류 열람', ui.appId, t?t.textContent:''); }
+    }
+  } else {
+    const views = {panel:viewPanel, dash:viewDash, docs:viewDocs, assign:viewAssign, 'doc-result':viewDocResult, final:viewFinal, roster:viewRoster, after:viewAfter, logs:viewLogs};
+    if(!views[ui.view]) ui.view='dash';
+    app.innerHTML = shell(adminNav(), views[ui.view]());
+  }
+}
+
+/* ===================== 이벤트 ===================== */
+let demoCode = '';
+document.addEventListener('click', e=>{
+  const el = e.target.closest('[data-act]'); if(!el) return;
+  const act = el.dataset.act;
+  if(el.tagName==='INPUT' || el.tagName==='SELECT') return;
+  if(act==='fill'){ ui.loginEmail = el.dataset.email; render(); $('#email').focus(); }
+  if(act==='send-code'){
+    ui.loginEmail = $('#email').value.trim().toLowerCase();
+    if(!ui.loginEmail){ toast('이메일을 입력해 주세요.'); return; }
+    demoCode = String(Math.floor(100000+Math.random()*900000));
+    ui.loginStep = 2; render(); $('#code').focus();
+    if(USERS.find(u=>u.email===ui.loginEmail)) setTimeout(()=>toast(`[데모] 메일로 발송된 인증코드: ${demoCode}`),400);
+  }
+  if(act==='login-back'){ ui.loginStep=1; render(); }
+  if(act==='verify'){
+    const u = USERS.find(x=>x.email===ui.loginEmail);
+    if(!u || $('#code').value.trim()!==demoCode){ toast('인증코드가 맞지 않습니다. 메일의 6자리 숫자를 다시 확인해 주세요.'); return; }
+    session = u; ui.view = u.role==='관리자'?'dash':'review-list'; ui.loginStep=1; ui.q='';
+    log('로그인','', ''); render(); toast(`${u.name}님, 환영합니다.`);
+  }
+  if(act==='logout'){ session=null; ui.loginStep=1; render(); }
+  if(act==='go'){ ui.view = el.dataset.view; lastViewKey=''; render(); window.scrollTo(0,0); }
+  if(act==='stage'){ ui.stage = el.dataset.stage; render(); }
+  if(act==='open'){ ui.appId=el.dataset.id; ui.view='review-detail'; ui.docTab='app'; ui.docIndex=0; lastViewKey=''; render(); window.scrollTo(0,0); }
+  if(act==='tab'){ ui.docTab=el.dataset.tab; ui.docIndex=0; render(); }
+  if(act==='extra'){ ui.docIndex=Number(el.dataset.i); render(); }
+  if(act==='save-score' || act==='submit-score'){
+    const items = {}; let bad=false, empty=false;
+    document.querySelectorAll('[data-crit]').forEach(i=>{ const v=i.value===''?null:Number(i.value); if(v==null) empty=true; else if(v<0||v>Number(i.dataset.max)||!Number.isInteger(v)) bad=true; else items[i.dataset.crit]=v; });
+    if(bad){ toast('배점 범위를 벗어난 점수가 있습니다. 빨간 칸을 확인해 주세요.'); return; }
+    const submit = act==='submit-score';
+    if(submit && empty){ toast('모든 항목에 점수를 입력해야 제출할 수 있습니다.'); return; }
+    if(submit && !confirm('최종 제출하면 점수를 수정할 수 없습니다. 제출할까요?')) return;
+    clearTimeout(autoTimer);
+    S.scores[ui.stage][session.email+'|'+ui.appId] = {...(S.scores[ui.stage][session.email+'|'+ui.appId]||{}), items, comment:$('#comment').value, submitted:submit, requested:false, savedAt:now()};
+    log(submit?'점수 제출':'임시저장', ui.appId, ui.stage==='doc'?'서류전형':'면접전형');
+    save(); render(); toast(submit?'제출했습니다.':'임시저장했습니다.');
+  }
+  if(act==='organize'){ log('폴더 정리','', `지원자 폴더 ${APPS.length}개 처리`); toast(`지원자 폴더 ${APPS.length}개를 정리했습니다. 필수서류 미비 2명, 분류 필요 파일 확인하세요.`); }
+  if(act==='assign-all'){ docRev().forEach(r=>S.assign[r.email]=APPS.map(a=>a.id)); save(); render(); toast('모든 위원에게 전원을 배정했습니다.'); }
+  if(act==='assign-auto'){ docRev().forEach((r,ri)=>S.assign[r.email]=APPS.filter((a,ai)=>(ai+ri)%3!==0).map(a=>a.id)); save(); render(); toast('위원당 약 2/3씩 자동 배정했습니다.'); }
+  if(act==='finalize'){
+    const sel = intResults().filter(r=>r.sel).map(r=>r.a.id);
+    if(!confirm(`${sel.length}명을 ${CFG.cohort} 최종 선발자로 확정할까요?`)) return;
+    S.finalized = {ids:sel, date:now()}; ui.pastYear=CFG.year; log('선발 확정','',`${sel.length}명`); save(); render(); toast('선발을 확정했습니다. 기수별 명단에 반영되었습니다.');
+  }
+  if(act==='request-edit'){ const s=S.scores[ui.stage][session.email+'|'+ui.appId]; s.requested=true; s.requestedAt=now(); log('수정 요청', ui.appId, ui.stage==='doc'?'서류전형':'면접전형'); save(); render(); toast('담당자에게 수정 요청을 보냈습니다.'); }
+  if(act==='allow-edit'){ const stage=el.dataset.stage, k=el.dataset.key; const s=S.scores[stage][k]; const [email,id]=k.split('|'); (s.history=s.history||[]).push({items:{...s.items}, at:s.savedAt}); log('수정 허용', id, `${rev(email).name} · ${stage==='doc'?'서류전형':'면접전형'} · 이전 ${sum(s.items)}점`); s.submitted=false; s.requested=false; save(); render(); toast('수정을 허용했습니다. 이전 점수는 열람 기록에 남습니다.'); }
+  if(act==='add-rev'){
+    const name=$('#nr-name').value.trim(), org=$('#nr-org').value.trim()||'소속 미입력', email=$('#nr-email').value.trim().toLowerCase(), stage=$('#nr-stage').value;
+    if(!name || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){ toast('이름과 올바른 이메일을 입력해 주세요.'); return; }
+    const dup = USERS.find(u=>u.email===email);
+    if(dup){ toast(dup.role==='관리자' ? '관리자 이메일은 심사위원으로 등록할 수 없습니다.' : `${dup.name}님은 이미 ${STAGE_LABEL[dup.stage]}으로 등록되어 있습니다. 한 사람은 한 단계에만 참여할 수 있습니다.`); return; }
+    S.reviewers.push({email,name,org,role:'심사위원',stage}); if(stage==='doc') S.assign[email]=[];
+    syncReviewers(); log('위원 추가','',`${name} · ${STAGE_LABEL[stage]}`); save(); render(); toast(`${name}님을 ${STAGE_LABEL[stage]}으로 추가했습니다.`);
+  }
+  if(act==='remove-rev'){
+    const r = REVIEWERS.find(x=>x.email===el.dataset.email); if(!r || !confirm(`${r.name}님을 ${STAGE_LABEL[r.stage]}에서 제외할까요?`)) return;
+    S.reviewers = S.reviewers.filter(x=>x.email!==r.email); delete S.assign[r.email];
+    syncReviewers(); log('위원 제외','',`${r.name} · ${STAGE_LABEL[r.stage]}`); save(); render(); toast(`${r.name}님을 제외했습니다.`);
+  }
+  if(act==='export'){ toast('실제 시스템에서는 담당자만 엑셀 파일로 내려받을 수 있습니다.'); }
+  if(act==='reset'){ if(confirm('데모 데이터를 처음 상태로 되돌릴까요?')){ S=initState(); save(); render(); toast('데모 데이터를 초기화했습니다.'); } }
+});
+document.addEventListener('change', e=>{
+  const el = e.target; const act = el.dataset.act;
+  if(act==='eligible'){ S.eligible[el.dataset.id]=el.checked; save(); render(); }
+  if(act==='only-missing'){ ui.onlyMissing=el.checked; render(); }
+  if(act==='assign'){ const arr=S.assign[el.dataset.rev]; const id=el.dataset.id; if(el.checked){ if(!arr.includes(id)) arr.push(id); } else S.assign[el.dataset.rev]=arr.filter(x=>x!==id); save(); render(); }
+  if(act==='classify' && el.value){ S.classified[el.dataset.key]=el.value; save(); render(); toast('서류 종류를 지정했습니다.'); }
+  if(act==='switch-user'){ session=USERS.find(u=>u.email===el.value); ui.view=session.role==='관리자'?'dash':'review-list'; ui.stage=session.stage||'doc'; ui.q=''; lastViewKey=''; render(); window.scrollTo(0,0); toast(`${session.name} 화면입니다. 등록 이메일 인증을 마친 상태입니다.`); }
+  if(act==='year'){ ui.pastYear=Number(el.value); render(); }
+  if(act==='archive'){ S.archive[el.dataset.id]=el.value.trim(); save(); render(); toast('아카이브 주소를 저장했습니다.'); }
+});
+let autoTimer;
+function autosave(){
+  clearTimeout(autoTimer);
+  autoTimer = setTimeout(()=>{
+    const k = session.email+'|'+ui.appId; const prev = S.scores[ui.stage][k]||{};
+    if(prev.submitted) return;
+    const items = {};
+    document.querySelectorAll('[data-crit]').forEach(i=>{ const v=i.value===''?null:Number(i.value); if(v!=null && v>=0 && v<=Number(i.dataset.max) && Number.isInteger(v)) items[i.dataset.crit]=v; });
+    S.scores[ui.stage][k] = {...prev, items, comment:($('#comment')||{}).value||'', submitted:false, savedAt:now()};
+    save();
+    const a=$('#autosave'); if(a) a.textContent='자동 저장됨 '+now().slice(-5);
+    const st=document.querySelector('.score-panel .tag'); if(st){ st.className='tag warn'; st.textContent='임시저장'; }
+  }, 600);
+}
+document.addEventListener('input', e=>{
+  if(e.target.dataset.crit!==undefined || e.target.id==='comment') autosave();
+  const el = e.target;
+  if(el.id==='q'){ ui.q=el.value; const pos=el.selectionStart; render(); const n=$('#q'); n.focus(); n.setSelectionRange(pos,pos); }
+  if(el.dataset.crit!==undefined){
+    const v = Number(el.value); el.classList.toggle('over', el.value!=='' && (v<0 || v>Number(el.dataset.max)));
+    let t=0; document.querySelectorAll('[data-crit]').forEach(i=>t+=Number(i.value)||0); $('#total').textContent=t;
+  }
+});
+document.addEventListener('keydown', e=>{
+  if(e.key==='Enter' && e.target.matches('tr.clickable')) e.target.click();
+  if(e.key==='Enter' && e.target.id==='email') document.querySelector('[data-act="send-code"]').click();
+  if(e.key==='Enter' && e.target.id==='code') document.querySelector('[data-act="verify"]').click();
+  if(ui.view==='review-detail' && (e.ctrlKey||e.metaKey) && ['p','s'].includes(e.key.toLowerCase())){ e.preventDefault(); toast('서류 화면에서는 인쇄와 저장을 할 수 없습니다.'); }
+});
+document.addEventListener('contextmenu', e=>{ if(e.target.closest('#viewer')){ e.preventDefault(); toast('서류는 화면에서만 열람할 수 있습니다.'); } });
+
+render();
+</script>
+</body>
+</html>
